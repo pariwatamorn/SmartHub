@@ -1,0 +1,207 @@
+<title>KTB Compliance Risk Console</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* Layout: control-room console — Risk Area scoring left, Inherent→QRM→Residual ladder + heatmap right, register below */
+:root{
+  --bg:#f4f7f9; --surface:#ffffff; --ink:#14232e; --muted:#5b6c78; --line:#d5dee5;
+  --accent:#0091d5; --accent-ink:#ffffff;
+  --vh:#c9372c; --h:#d2691e; --m:#9a7b00; --l:#2f8a4c;
+  --vh-bg:#fbe3e0; --h-bg:#fcebdc; --m-bg:#fbf3d4; --l-bg:#e1f2e5;
+  --sans:"IBM Plex Sans Thai",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0e171d; --surface:#16232c; --ink:#e3edf3; --muted:#93a6b3; --line:#2a3a46;
+  --accent:#3bb4ef; --accent-ink:#06131b; --vh:#ff8a7e; --h:#f5a668; --m:#e8cf6a; --l:#7fd39a;
+  --vh-bg:#4a1f1b; --h-bg:#4a2e17; --m-bg:#433a14; --l-bg:#173823; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e171d; --surface:#16232c; --ink:#e3edf3; --muted:#93a6b3; --line:#2a3a46;
+  --accent:#3bb4ef; --accent-ink:#06131b; --vh:#ff8a7e; --h:#f5a668; --m:#e8cf6a; --l:#7fd39a;
+  --vh-bg:#4a1f1b; --h-bg:#4a2e17; --m-bg:#433a14; --l-bg:#173823; color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55}
+.wrap{max-width:1200px;margin:0 auto;padding-block:24px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:20px}
+header h1{font-size:1.6rem;margin:0;font-weight:600;text-wrap:balance}
+header p{margin:4px 0 0;color:var(--muted);max-width:75ch}
+.banner{font-size:.85rem;border:1px dashed var(--line);border-radius:6px;padding:8px 12px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:20px}
+@media (max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:18px;min-width:0}
+.panel h2{font-size:1rem;margin:0 0 12px;font-weight:600}
+.panel h3{font-size:.8rem;margin:14px 0 8px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;font-weight:600}
+label{display:block;font-size:.85rem;color:var(--muted)}
+.field{display:grid;gap:2px;margin-bottom:10px}
+select{width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:inherit}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.val{font-family:var(--mono);font-size:.85rem;text-align:right}
+.ladder{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr);align-items:stretch;gap:6px;margin:4px 0 10px}
+.ladder .op{display:flex;align-items:center;font-family:var(--mono);font-size:1.3rem;color:var(--muted)}
+.step{border:1px solid var(--line);border-radius:6px;padding:8px;min-width:0}
+.step small{display:block;color:var(--muted);font-size:.72rem;letter-spacing:.04em;text-transform:uppercase}
+.step b{font-family:var(--mono);font-size:1.15rem;font-variant-numeric:tabular-nums;display:block}
+.pill{display:inline-block;padding:2px 10px;border-radius:999px;font-size:.78rem;font-weight:600;white-space:nowrap}
+.pill.VH{background:var(--vh-bg);color:var(--vh)} .pill.H{background:var(--h-bg);color:var(--h)}
+.pill.M{background:var(--m-bg);color:var(--m)} .pill.L{background:var(--l-bg);color:var(--l)}
+.q-Strong{background:var(--l-bg);color:var(--l)} .q-Satisfactory{background:var(--m-bg);color:var(--m)}
+.q-Insufficient{background:var(--h-bg);color:var(--h)} .q-Weak{background:var(--vh-bg);color:var(--vh)}
+button{font:inherit;border:0;border-radius:6px;padding:9px 14px;background:var(--accent);color:var(--accent-ink);font-weight:600;cursor:pointer}
+button.ghost{background:transparent;color:var(--accent);border:1px solid var(--line);padding:4px 10px;font-weight:500}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.note{font-size:.82rem;color:var(--muted)}
+.flags{font-size:.82rem;color:var(--vh);min-height:1.2em}
+.heat{display:grid;grid-template-columns:28px repeat(5,minmax(0,1fr));gap:3px}
+.heat .ax{font-family:var(--mono);font-size:.72rem;color:var(--muted);display:flex;align-items:center;justify-content:center}
+.cell{aspect-ratio:1.3;max-width:100%;border-radius:4px;position:relative;display:flex;flex-wrap:wrap;align-content:flex-start;gap:3px;padding:4px;box-sizing:border-box}
+.cell .sc{position:absolute;right:4px;bottom:2px;font-family:var(--mono);font-size:.65rem;color:var(--muted)}
+.dot{font-family:var(--mono);font-size:.62rem;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:3px;padding:0 3px;line-height:1.4}
+.cell.hit{outline:3px solid var(--accent);outline-offset:-3px}
+.legend{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.86rem}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:600;white-space:nowrap}
+td.num{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+td.grp{color:var(--muted);font-size:.8rem}
+.q{font-family:var(--mono);text-align:center}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+@media (max-width:620px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kpi{border-left:4px solid var(--line);padding:6px 10px;background:var(--surface);border-radius:4px}
+.kpi.red{border-color:var(--vh)} .kpi.amber{border-color:var(--m)} .kpi.green{border-color:var(--l)}
+.kpi small{color:var(--muted);font-size:.78rem;display:block} .kpi b{font-family:var(--mono);font-size:1.3rem}
+footer{font-size:.8rem;color:var(--muted);border-top:1px solid var(--line);padding-top:12px}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>KTB Compliance Risk Console</h1>
+    <p>ประเมินราย Compliance Risk Area (Regulation Library Level 2): Inherent = Impact × Likelihood แล้วลบด้วย QRM ได้ Residual Risk ซึ่งกำหนดความถี่ทดสอบใน Annual Compliance Program</p>
+  </header>
+  <div class="banner">Prototype: Risk Area และคะแนนทุกแถวเป็น <b>ตัวอย่าง</b> ไม่ใช่ข้อมูลจริง · taxonomy Level 1/2 ต้องแทนด้วยของ Regulation Library · เกณฑ์เป็นค่าเสนอ ยังไม่ map กับ Blue Book · ทุกผลลัพธ์ต้องผ่านการอนุมัติโดยผู้มีอำนาจ</div>
+
+  <section class="kpis" id="kpis" aria-label="Program indicators"></section>
+
+  <div class="grid">
+    <section class="panel" aria-labelledby="f-h">
+      <h2 id="f-h">ประเมิน Compliance Risk Area</h2>
+      <form id="form">
+        <div class="field"><label for="area">Level 2 — Compliance Risk Area</label><select id="area"></select>
+          <span class="note" id="grp"></span></div>
+        <h3>Inherent risk</h3>
+        <div class="field"><div class="row"><label for="I">Impact</label><span class="val" id="Iv"></span></div><input type="range" id="I" min="1" max="5" value="5"></div>
+        <div class="field"><div class="row"><label for="L">Likelihood</label><span class="val" id="Lv"></span></div><input type="range" id="L" min="1" max="5" value="4"></div>
+        <h3>Quality of Risk Management (QRM) — 1 Weak · 2 Insufficient · 3 Satisfactory · 4 Strong</h3>
+        <div class="field"><div class="row"><label for="q1">Board &amp; senior management oversight</label><span class="val" id="q1v"></span></div><input type="range" id="q1" min="1" max="4" value="3"></div>
+        <div class="field"><div class="row"><label for="q2">Policies, procedures &amp; limits</label><span class="val" id="q2v"></span></div><input type="range" id="q2" min="1" max="4" value="3"></div>
+        <div class="field"><div class="row"><label for="q3">Risk monitoring &amp; MIS</label><span class="val" id="q3v"></span></div><input type="range" id="q3" min="1" max="4" value="2"></div>
+        <div class="field"><div class="row"><label for="q4">Internal controls &amp; testing</label><span class="val" id="q4v"></span></div><input type="range" id="q4" min="1" max="4" value="3"></div>
+        <div class="ladder" aria-live="polite">
+          <div class="step"><small>Inherent I×L</small><b id="inh"></b><span id="inhL"></span></div>
+          <div class="op">−</div>
+          <div class="step"><small>QRM credit</small><b id="cr"></b><span id="qr"></span></div>
+          <div class="op">=</div>
+          <div class="step"><small>Residual</small><b id="resN"></b><span id="resL"></span></div>
+        </div>
+        <p class="note" id="freq"></p>
+        <p class="flags" id="flags"></p>
+        <button type="submit">บันทึกผลประเมิน (สถานะ: รออนุมัติ)</button>
+      </form>
+    </section>
+
+    <section class="panel" aria-labelledby="h-h">
+      <h2 id="h-h">Inherent heatmap (Impact × Likelihood)</h2>
+      <div class="heat" id="heat"></div>
+      <div class="legend"><span class="pill L">Low 1–4</span><span class="pill M">Medium 5–9</span><span class="pill H">High 10–14</span><span class="pill VH">Very High 15–25</span></div>
+      <p class="note">ป้ายในช่อง = Risk Area ID ที่ตำแหน่ง I×L ก่อนหัก QRM · กรอบสีฟ้า = ค่าที่กำลังประเมิน</p>
+      <h3>กติกา</h3>
+      <ul class="note">
+        <li>Residual level = max(1, Inherent level − QRM credit): Strong −2, Satisfactory −1, Insufficient/Weak 0</li>
+        <li>มีองค์ประกอบใดได้ 1 → QRM สูงสุดได้แค่ Insufficient</li>
+        <li>QRM = Weak → ต้องมี remediation plan</li>
+        <li>Impact = 5 → ทดสอบอย่างน้อยปีละครั้งแม้ Residual = Low</li>
+      </ul>
+    </section>
+  </div>
+
+  <section class="panel" aria-labelledby="t-h">
+    <div class="row"><h2 id="t-h">ทะเบียน CRA ราย Risk Area และแผนทดสอบที่ได้</h2><span class="note">เรียงตาม Residual สูง→ต่ำ</span></div>
+    <div class="tbl"><table>
+      <thead><tr><th>ID</th><th>Level 1</th><th>Level 2 — Risk Area</th><th>I×L</th><th>Inherent</th><th>QRM</th><th>Residual</th><th>Q1</th><th>Q2</th><th>Q3</th><th>Q4</th><th>สถานะ</th><th></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+  </section>
+
+  <footer>ข้อมูลนี้เป็นการสนับสนุนการพิจารณาเบื้องต้น มิใช่ความเห็นทางกฎหมายที่สิ้นสุด โปรดสอบทานโดยผู้รับผิดชอบและตรวจสอบกับฉบับกฎเกณฑ์ล่าสุดก่อนนำไปใช้ · วิธีการ: QRM 4 องค์ประกอบตาม Fed SR 95-51, rating 4 ระดับตาม OCC Risk Assessment System</footer>
+</div>
+
+<script>
+const TAX=[ // EXAMPLE taxonomy (Level 1, Level 2)
+ ["RA-01","Financial Crime","AML/CFT"],["RA-02","Financial Crime","Sanctions / Proliferation Financing"],
+ ["RA-03","Financial Crime","Anti-Bribery & Corruption"],["RA-04","Customer & Market Conduct","Market Conduct / Fair Sales"],
+ ["RA-05","Customer & Market Conduct","Personal Data Protection"],["RA-06","Customer & Market Conduct","Credit Information"],
+ ["RA-07","Customer & Market Conduct","Consumer Protection"],["RA-08","Technology & Digital","IT Risk & Cybersecurity"],
+ ["RA-09","Technology & Digital","Electronic Transactions & Digital ID"],["RA-10","Technology & Digital","AI Governance"],
+ ["RA-11","Prudential & Reporting","Regulatory Reporting"],["RA-12","Tax","Tax Compliance"]];
+const IN=["","Insignificant","Minor","Moderate","Major","Severe"], LN=["","Rare","Unlikely","Possible","Likely","Almost certain"];
+const QN=["","Weak","Insufficient","Satisfactory","Strong"];
+const LV=[null,["L","Low"],["M","Medium"],["H","High"],["VH","Very High"]];
+const FREQ={1:"Desk review ทุก 2–3 ปี + KRI",2:"ปีละ 1 ครั้ง (Q3)",3:"ทุก 6 เดือน (Q2, Q4)",4:"รายไตรมาส (Q1–Q4)"};
+const QMAP={1:[0,0,0,0],2:[0,0,1,0],3:[0,1,0,1],4:[1,1,1,1]};
+const inhLevel=s=>s>=15?4:s>=10?3:s>=5?2:1;
+function calc(o){
+  const inh=o.I*o.L, il=inhLevel(inh), q=[o.q1,o.q2,o.q3,o.q4], avg=q.reduce((a,b)=>a+b,0)/4;
+  let qr=avg>=3.5?"Strong":avg>=2.5?"Satisfactory":avg>=1.5?"Insufficient":"Weak", flags=[];
+  if(Math.min(...q)===1&&avg>=2.5){qr="Insufficient";flags.push("R2: มีองค์ประกอบ Weak จึงจำกัด QRM ไว้ที่ Insufficient");}
+  const credit={Strong:2,Satisfactory:1,Insufficient:0,Weak:0}[qr], rl=Math.max(1,il-credit);
+  if(qr==="Weak")flags.push("R3: QRM = Weak ต้องมี remediation plan");
+  const ovr=o.I===5&&rl===1; if(ovr)flags.push("R4: Impact = 5 ทดสอบอย่างน้อยปีละครั้ง");
+  return{inh,il,avg,qr,credit,rl,ovr,flags};
+}
+let data=[ // EXAMPLE assessments only
+ {id:"RA-01",I:5,L:4,q1:3,q2:3,q3:3,q4:2,s:"อนุมัติแล้ว"},{id:"RA-05",I:5,L:4,q1:3,q2:2,q3:2,q4:2,s:"อนุมัติแล้ว"},
+ {id:"RA-04",I:4,L:3,q1:3,q2:3,q3:3,q4:3,s:"อนุมัติแล้ว"},{id:"RA-10",I:4,L:3,q1:4,q2:3,q3:1,q4:3,s:"รออนุมัติ"},
+ {id:"RA-08",I:5,L:2,q1:4,q2:4,q3:4,q4:4,s:"อนุมัติแล้ว"},{id:"RA-12",I:3,L:2,q1:3,q2:3,q3:3,q4:3,s:"อนุมัติแล้ว"}];
+const $=id=>document.getElementById(id), tx=id=>TAX.find(t=>t[0]===id);
+$("area").innerHTML=TAX.map(t=>`<option value="${t[0]}"${t[0]==="RA-02"?" selected":""}>${t[0]} · ${t[2]}</option>`).join("");
+const vals=()=>({id:$("area").value,I:+$("I").value,L:+$("L").value,q1:+$("q1").value,q2:+$("q2").value,q3:+$("q3").value,q4:+$("q4").value});
+const pill=l=>`<span class="pill ${LV[l][0]}">${LV[l][1]}</span>`;
+function form(){
+  const o=vals(),c=calc(o);
+  $("grp").textContent="Level 1: "+tx(o.id)[1];
+  $("Iv").textContent=`${o.I} · ${IN[o.I]}`;$("Lv").textContent=`${o.L} · ${LN[o.L]}`;
+  ["q1","q2","q3","q4"].forEach(k=>$(k+"v").textContent=`${o[k]} · ${QN[o[k]]}`);
+  $("inh").textContent=c.inh;$("inhL").innerHTML=pill(c.il);
+  $("cr").textContent=`−${c.credit}`;$("qr").innerHTML=`<span class="pill q-${c.qr}">${c.qr} (${c.avg.toFixed(2)})</span>`;
+  $("resN").textContent=`ระดับ ${c.rl}`;$("resL").innerHTML=pill(c.rl);
+  $("freq").textContent="ความถี่ทดสอบ: "+(c.ovr?"ปีละ 1 ครั้ง (R4 override)":FREQ[c.rl]);
+  $("flags").textContent=c.flags.join(" · ");
+  document.querySelectorAll(".cell").forEach(x=>x.classList.toggle("hit",+x.dataset.l===o.L&&+x.dataset.i===o.I));
+}
+function heat(){
+  let h="";
+  for(let l=5;l>=1;l--){h+=`<div class="ax">L${l}</div>`;
+    for(let i=1;i<=5;i++){const lv=LV[inhLevel(l*i)][0].toLowerCase();
+      const tags=data.filter(d=>d.L===l&&d.I===i).map(d=>`<span class="dot" title="${tx(d.id)[2]}">${d.id}</span>`).join("");
+      h+=`<div class="cell" data-l="${l}" data-i="${i}" style="background:var(--${lv}-bg)">${tags}<span class="sc">${l*i}</span></div>`;}}
+  h+=`<div></div>`+[1,2,3,4,5].map(i=>`<div class="ax">I${i}</div>`).join("");
+  $("heat").innerHTML=h;
+}
+function rows(){
+  const sorted=[...data].sort((a,b)=>{const x=calc(a),y=calc(b);return y.rl-x.rl||y.inh-x.inh});
+  $("rows").innerHTML=sorted.map(d=>{const c=calc(d),t=tx(d.id),q=c.ovr?[0,0,1,0]:QMAP[c.rl];
+    return `<tr><td class="num">${d.id}</td><td class="grp">${t[1]}</td><td>${t[2]}</td><td class="num">${d.I}×${d.L}=${c.inh}</td><td>${pill(c.il)}</td><td><span class="pill q-${c.qr}">${c.qr}</span></td><td>${pill(c.rl)}</td>${q.map(x=>`<td class="q">${x?"●":"·"}</td>`).join("")}<td>${d.s}</td><td>${d.s==="รออนุมัติ"?`<button class="ghost" data-ap="${d.id}">อนุมัติ</button>`:""}</td></tr>`}).join("");
+}
+function kpis(){
+  const cs=data.map(calc),vh=cs.filter(c=>c.rl===4).length,hi=cs.filter(c=>c.rl===3).length;
+  const weakQ=cs.filter(c=>c.qr==="Weak"||c.qr==="Insufficient").length,pend=data.filter(d=>d.s==="รออนุมัติ").length;
+  const k=[["Risk Area ที่ประเมินแล้ว",`${data.length} / ${TAX.length}`,""],["Residual Very High / High",`${vh} / ${hi}`,vh?"red":hi?"amber":"green"],
+           ["QRM Insufficient หรือ Weak",weakQ,weakQ?"amber":"green"],["รออนุมัติ",pend,pend?"amber":"green"]];
+  $("kpis").innerHTML=k.map(([t,v,c])=>`<div class="kpi ${c}"><small>${t}</small><b>${v}</b></div>`).join("");
+}
+function render(){heat();rows();kpis();form();}
+["I","L","q1","q2","q3","q4","area"].forEach(id=>$(id).addEventListener("input",form));
+$("form").addEventListener("submit",e=>{e.preventDefault();const o=vals();o.s="รออนุมัติ";
+  const i=data.findIndex(d=>d.id===o.id); if(i>=0)data[i]=o; else data.push(o); render();});
+$("rows").addEventListener("click",e=>{const id=e.target.dataset.ap;if(!id)return;data.find(d=>d.id===id).s="อนุมัติแล้ว";render();});
+render();
+</script>
