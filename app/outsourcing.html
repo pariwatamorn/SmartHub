@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Outsourcing Classification Agent</title>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    .seg { display: flex; flex-direction: column; gap: 3px; font-size: .85rem; }
+    .trace li { margin-bottom: 4px; }
+    .cat { font-size: 1.05rem; font-weight: 700; padding: 10px 12px; border-radius: 8px; color: #fff; margin: 6px 0 10px; }
+    .tag { display: inline-block; font-size: .72rem; padding: 0 7px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); margin-left: 4px; }
+    .sugg button { margin: 2px 4px 2px 0; }
+    .ask { background: color-mix(in srgb, var(--brand) 10%, var(--surface)); border-radius: 8px; padding: 8px 12px; }
+    .topbar a { color: #fff; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>Outsourcing Classification Agent — จัดประเภทงานที่ใช้บริการจากบุคคลภายนอก</h1>
+      <p class="sub">KTB Smart Legal &amp; Compliance Hub · ตามประกาศ ธปท. ที่ สนส. 16/2563 (business partner) · decision-support: ผลต้องสอบทานโดยมนุษย์ · <a href="index.html">← CRA &amp; ACP</a></p>
+    </div>
+    <div class="who">
+      <label>ผู้ใช้งาน/ผู้สอบทาน (ตำแหน่ง/หน่วยงาน)
+        <input id="currentUser" placeholder="เช่น DBR Analyst">
+      </label>
+    </div>
+  </header>
+
+  <nav class="tabs" id="tabs">
+    <button data-tab="classify" class="active">1. จัดประเภทงาน</button>
+    <button data-tab="register">2. ทะเบียนผลการจัดประเภท</button>
+    <button data-tab="criteria">3. เกณฑ์ &amp; แหล่งอ้างอิง</button>
+    <button data-tab="audit">4. Audit Trail</button>
+  </nav>
+
+  <main>
+    <section id="tab-classify" class="tab active">
+      <div class="grid2">
+        <div class="card">
+          <h2>ข้อมูลงานที่จะใช้บริการ</h2>
+          <div class="note">ห้ามใส่ข้อมูลส่วนบุคคลของลูกค้า/พนักงานในคำอธิบาย (PDPA — data minimization) ระบบจะปิดบังข้อมูลที่ตรวจพบอัตโนมัติ</div>
+          <form id="caseForm" class="form-grid"></form>
+          <div class="actions">
+            <button class="btn" id="btnClassify">ให้ Agent จัดประเภท</button>
+            <button class="btn secondary" id="btnReset">ล้างฟอร์ม</button>
+            <button class="btn secondary" id="btnSample">ตัวอย่าง (สมมติ)</button>
+          </div>
+        </div>
+        <div class="card" id="resultCard">
+          <h2>ผลการวิเคราะห์ของ Agent</h2>
+          <p class="hint">กรอกข้อมูลแล้วกด "ให้ Agent จัดประเภท" — ช่องที่ตอบ "ไม่ทราบ" agent จะถามกลับและให้ผลชั่วคราวแบบระมัดระวัง</p>
+        </div>
+      </div>
+    </section>
+    <section id="tab-register" class="tab"></section>
+    <section id="tab-criteria" class="tab"></section>
+    <section id="tab-audit" class="tab"></section>
+  </main>
+
+  <footer class="disclaimer">
+    ข้อมูลนี้เป็นการสนับสนุนการพิจารณาเบื้องต้น มิใช่ความเห็นทางกฎหมายที่สิ้นสุด โปรดสอบทานโดยผู้รับผิดชอบและตรวจสอบกับฉบับกฎเกณฑ์ล่าสุดก่อนนำไปใช้
+    · เกณฑ์หลักถอดความจากประกาศ ธปท. ที่ สนส. 16/2563 (รวม FAQ ถึง 22 ธ.ค. 2565) โดยผู้ช่วย AI ควรทวนกับต้นฉบับ ส่วนเกณฑ์นัยสำคัญแบบถ่วงน้ำหนักและข้อยกเว้นเป็นเกณฑ์ภายในแม่แบบ
+    · ระบบทำงานภายในเบราว์เซอร์ ไม่ส่งข้อมูลออกภายนอก
+  </footer>
+
+  <script src="outsourcing-config.js"></script>
+  <script src="outsourcing-agent.js"></script>
+  <script src="outsourcing-ui.js"></script>
+</body>
+</html>
