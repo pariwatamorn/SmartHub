@@ -29,6 +29,7 @@ npm test
 | `app/outsourcing.html`, `outsourcing-ui.js` | หน้าจอ agent: จัดประเภท ทะเบียน สอบทาน audit trail |
 | `agents/outsourcing-classifier/system-prompt.md` | system prompt + tool schema สำหรับใช้กับ LLM |
 | `docs/outsourcing-classifier.md` | หลักการ/ขั้นตอนการจัดประเภท และ checklist ก่อนใช้งานจริง |
+| `docs/outsourcing-materiality-policy.md` | ร่างเกณฑ์นัยสำคัญตาม FAQ ข้อ 19 (รอสอบทานและอนุมัติ) |
 | `tests/outsourcing-agent.test.js` | unit tests ของ agent |
 
 > ⚠️ เกณฑ์ Blue Book ในระบบเป็นแม่แบบ ต้องเทียบและใส่ข้ออ้างอิงจาก Blue Book ฉบับที่มีผลบังคับใช้ก่อนใช้งานจริง
