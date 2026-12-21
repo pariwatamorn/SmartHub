@@ -35,31 +35,42 @@
       <select name="${name}"><option value="">ไม่ทราบ</option><option value="true">ใช่</option><option value="false">ไม่ใช่</option></select>
     </label>`;
 
+  const opts = (list, unknown = 'ไม่ทราบ') => [`<option value="">${unknown}</option>`].concat(list.map(x => `<option value="${x.code}">${esc(x.th)}</option>`)).join('');
+
+  function strategicOptions() {
+    const groups = [...new Set(CFG.STRATEGIC_FUNCTIONS.map(f => f.group))];
+    return '<option value="">ไม่ทราบ — ให้ Agent ประเมินและถามกลับ</option>' +
+      '<option value="NONE">ไม่ใช่ strategic function</option>' +
+      `<option value="CARVE_OUT">งานสนับสนุนด้าน compliance ที่ประกาศยกเว้น (เชิงอรรถ 3)</option>` +
+      groups.map(g => `<optgroup label="${esc(g)}">${CFG.STRATEGIC_FUNCTIONS.filter(f => f.group === g).map(f => `<option value="${f.code}">${esc(f.th)}</option>`).join('')}</optgroup>`).join('') +
+      '<option value="PRINCIPLE">อื่น ๆ ที่เข้าหลักการ strategic function 3 ข้อ (เอกสารแนบ 1)</option>';
+  }
+
   function renderForm() {
     const ftOpts = ['<option value="">— ให้ Agent แนะนำจากคำอธิบาย —</option>']
       .concat(CFG.FUNCTION_TYPES.map(f => `<option value="${f.code}">${esc(f.th)}</option>`)).join('');
-    const exOpts = ['<option value="">ไม่ทราบ</option>'].concat(CFG.EXCLUSIONS.map(e => `<option value="${e.code}">${esc(e.th)}</option>`)).join('');
-    const pvOpts = ['<option value="">ไม่ทราบ</option>'].concat(CFG.PROVIDER_TYPES.map(p => `<option value="${p.code}">${esc(p.th)}</option>`)).join('');
     $('#caseForm').innerHTML = `
       <label>รหัสรายการ <input name="id" placeholder="เช่น OS-2027-001"></label>
       <label>ชื่องาน/บริการ <input name="title" required placeholder="เช่น จ้าง call center รับเรื่องลูกค้าบัตรเครดิต"></label>
       <label class="wide">คำอธิบายขอบเขตงาน (ไม่ใส่ข้อมูลส่วนบุคคล)
-        <textarea name="description" placeholder="งานที่ผู้ให้บริการทำ ข้อมูลที่เข้าถึง ระบบที่เกี่ยวข้อง ที่ตั้งการปฏิบัติงาน"></textarea>
+        <textarea name="description" placeholder="งานที่ผู้ให้บริการทำ อำนาจตัดสินใจ ข้อมูลที่เข้าถึง ระบบที่เกี่ยวข้อง ที่ตั้งการปฏิบัติงาน"></textarea>
         <span class="sugg hint" id="suggBox"></span>
       </label>
       <label class="wide">ประเภทกลุ่มงาน <select name="functionType">${ftOpts}</select></label>
-      <h3 class="wide">ก. ขอบเขต — เข้าข่าย outsourcing หรือไม่</h3>
-      ${triSelect('recurring', CFG.QUESTIONS.recurring)}
-      ${triSelect('bankFunction', CFG.QUESTIONS.bankFunction)}
-      <label class="seg">${esc(CFG.QUESTIONS.exclusion)}<select name="exclusion">${exOpts}</select></label>
-      ${triSelect('decisionAuthority', CFG.QUESTIONS.decisionAuthority)}
-      <h3 class="wide">ข. ปัจจัยนัยสำคัญ (Materiality)</h3>
-      ${CFG.MATERIALITY_FACTORS.map(f => triSelect('f_' + f.key, f.th + (f.critical ? ' [ปัจจัยวิกฤต]' : ` [+${f.weight}]`))).join('')}
-      <h3 class="wide">ค. ผู้ให้บริการและที่ตั้ง</h3>
+      <h3 class="wide">ก. ขอบเขต — พันธมิตรทางธุรกิจ (ข้อ 1(1), 5.1)</h3>
+      <label class="seg">${esc(CFG.QUESTIONS.partnerType)}<select name="partnerType">${opts(CFG.PARTNER_TYPES)}</select></label>
+      <label class="seg">${esc(CFG.QUESTIONS.exclusion)}<select name="exclusion">${opts(CFG.EXCLUSIONS)}</select></label>
+      <h3 class="wide">ข. Strategic function (ข้อ 5.2.1, เอกสารแนบ 1, FAQ ข้อ 9)</h3>
+      <label class="seg wide">${esc(CFG.QUESTIONS.strategicFunction)}<select name="strategicFunction">${strategicOptions()}</select></label>
+      ${triSelect('decisionFramework', CFG.QUESTIONS.decisionFramework)}
+      ${triSelect('formulaBased', CFG.QUESTIONS.formulaBased + ' — ตอบเฉพาะงานวิเคราะห์/อนุมัติสินเชื่อ')}
+      <label class="seg">${esc(CFG.QUESTIONS.providerType)}<select name="providerType">${opts(CFG.PROVIDER_TYPES)}</select></label>
+      <h3 class="wide">ค. นัยสำคัญ (FAQ ข้อ 19 + เกณฑ์ภายใน)</h3>
+      ${CFG.MATERIALITY_FACTORS.map(f => triSelect('f_' + f.key, f.th + (f.critical ? ' [FAQ ข้อ 19]' : ` [+${f.weight} เกณฑ์ภายใน]`))).join('')}
+      <h3 class="wide">ง. ผู้ให้บริการและที่ตั้ง (มีผลต่อข้อกำหนดเพิ่มเติม)</h3>
       ${triSelect('offshore', CFG.QUESTIONS.offshore)}
       ${triSelect('subOutsourcing', CFG.QUESTIONS.subOutsourcing)}
-      ${triSelect('cloud', 'ใช้บริการ Cloud Computing หรือไม่')}
-      <label class="seg">${esc(CFG.QUESTIONS.providerType)}<select name="providerType">${pvOpts}</select></label>`;
+      ${triSelect('cloud', 'ใช้บริการ Cloud Computing หรือไม่')}`;
     const desc = $('#caseForm [name=description]'), title = $('#caseForm [name=title]');
     const upd = () => renderSuggestions(`${title.value}\n${desc.value}`);
     desc.addEventListener('input', upd); title.addEventListener('input', upd);
@@ -67,10 +78,14 @@
 
   function renderSuggestions(text) {
     const s = A.suggestFunctionType(text, CFG);
-    $('#suggBox').innerHTML = s.length
+    const st = A.suggestStrategicFunctions(text, CFG);
+    $('#suggBox').innerHTML = (s.length
       ? 'Agent แนะนำประเภท: ' + s.map(x => `<button type="button" class="btn secondary" data-ft="${x.code}" title="คำสำคัญ: ${esc(x.matched.join(', '))}">${esc(x.th)}</button>`).join('')
-      : '';
+      : '') + (st.length
+      ? '<br>⚠ อาจเป็น strategic function: ' + st.map(x => `<button type="button" class="btn secondary" data-sf="${x.code}">${esc(x.th)}</button>`).join('')
+      : '');
     $('#suggBox').querySelectorAll('[data-ft]').forEach(b => b.addEventListener('click', () => { $('#caseForm [name=functionType]').value = b.dataset.ft; }));
+    $('#suggBox').querySelectorAll('[data-sf]').forEach(b => b.addEventListener('click', () => { $('#caseForm [name=strategicFunction]').value = b.dataset.sf; }));
   }
 
   function readForm() {
@@ -81,8 +96,9 @@
     return {
       id: g('id') || `OS-${Date.now().toString(36).toUpperCase()}`,
       title: g('title') || '', description: g('description') || '', functionType: g('functionType'),
-      recurring: g('recurring'), bankFunction: g('bankFunction'), exclusion: g('exclusion'), decisionAuthority: g('decisionAuthority'),
-      offshore: g('offshore'), subOutsourcing: g('subOutsourcing'), cloud: g('cloud'), providerType: g('providerType'), factors
+      partnerType: g('partnerType'), exclusion: g('exclusion'), strategicFunction: g('strategicFunction'),
+      decisionFramework: g('decisionFramework'), formulaBased: g('formulaBased'), providerType: g('providerType'),
+      offshore: g('offshore'), subOutsourcing: g('subOutsourcing'), cloud: g('cloud'), factors
     };
   }
 
@@ -90,7 +106,7 @@
     const form = $('#caseForm');
     form.reset();
     const set = (k, v) => { const el = form.elements[k]; if (el && v != null) el.value = String(v); };
-    ['id', 'title', 'description', 'functionType', 'recurring', 'bankFunction', 'exclusion', 'decisionAuthority', 'offshore', 'subOutsourcing', 'cloud', 'providerType'].forEach(k => set(k, input[k]));
+    ['id', 'title', 'description', 'functionType', 'partnerType', 'exclusion', 'strategicFunction', 'decisionFramework', 'formulaBased', 'providerType', 'offshore', 'subOutsourcing', 'cloud'].forEach(k => set(k, input[k]));
     Object.entries(input.factors || {}).forEach(([k, v]) => set('f_' + k, v));
     renderSuggestions(`${input.title || ''}\n${input.description || ''}`);
   }
@@ -98,19 +114,23 @@
   // ---------------- result ----------------
   const catPill = code => { const c = CFG.CATEGORIES[code]; return c ? `<span class="pill" style="background:${c.color}">${esc(c.th)}</span>` : '-'; };
   const confTh = { HIGH: 'สูง', MEDIUM: 'ปานกลาง', LOW: 'ต่ำ' };
+  const verTag = x => x.verification === 'TEXT' ? '<span class="tag">ตรวจกับตัวบทแล้ว</span>'
+    : x.verification === 'INDEX' ? '<span class="tag">ยืนยันเลขที่จากสารบัญ ธปท.</span>' : '<span class="tag">ต้องตรวจสอบ</span>';
 
   function renderResult(r) {
     const c = r.categoryInfo;
-    const refs = r.references.map(x => `<li>[${esc(x.regulator)}] ${esc(x.title)} — ${esc(x.number)} ${x.verified ? '' : '<span class="tag">ต้องตรวจสอบ</span>'}</li>`).join('');
+    const refs = r.references.map(x => `<li>[${esc(x.regulator)}] ${esc(x.title)} — ${esc(x.number)} ${verTag(x)}${x.source ? ` <a href="${esc(x.source)}" target="_blank" rel="noopener">ต้นฉบับ</a>` : ''}</li>`).join('');
     $('#resultCard').innerHTML = `
       <h2>ผลการวิเคราะห์ของ Agent</h2>
       ${r.piiWarning ? `<div class="note">⚠ ${esc(r.piiWarning)}</div>` : ''}
       <div class="cat" style="background:${c.color}">${r.provisional ? '[ผลชั่วคราว] ' : ''}${esc(c.th)}</div>
-      <p>${esc(c.summary)}</p>
+      <p>${esc(c.summary)}<br><span class="hint">ข้ออ้างอิง: ${esc(r.clause)}</span></p>
       <p><b>สถานะ:</b> ${r.status === 'CLASSIFIED' ? 'จัดประเภทได้ครบ' : 'ต้องการข้อมูลเพิ่ม'} · <b>ความเชื่อมั่น:</b> ${confTh[r.confidence]}
-        ${r.materiality ? ` · <b>คะแนนนัยสำคัญ:</b> ${r.materiality.score}/${r.materiality.threshold}` : ''}
+        ${r.materiality ? ` · <b>นัยสำคัญ:</b> ${r.materiality.material ? 'มี' : 'ไม่มี'} (${r.materiality.score}/${r.materiality.threshold})` : ''}
+        ${r.reportToBOT ? ' · <span class="pill status-WARN">ต้องรายงาน ธปท.</span>' : ''}
         ${r.humanReview.escalate ? ' · <span class="pill status-FAIL">ต้อง escalate</span>' : ''}</p>
       ${r.followUpQuestions.length ? `<div class="ask"><b>Agent ต้องการคำตอบเพิ่มเติมก่อนยืนยันผล:</b><ol>${r.followUpQuestions.map(q => `<li>${esc(q.question)}</li>`).join('')}</ol></div>` : ''}
+      ${r.optionalQuestions && r.optionalQuestions.length ? `<p class="hint">คำถามเพิ่มเติม (ไม่เปลี่ยนผลการจัดประเภท แต่มีผลต่อข้อกำหนดเพิ่มเติม): ${r.optionalQuestions.map(q => esc(q.question)).join(' · ')}</p>` : ''}
       <h3>เหตุผล (reasoning trace)</h3>
       <ol class="trace">${r.trace.map(t => `<li>${esc(t)}</li>`).join('')}</ol>
       <h3>สิ่งที่ต้องดำเนินการ</h3><p>${esc(c.action)}</p>
@@ -143,8 +163,9 @@
     fillForm({
       id: 'OS-DEMO-01', title: 'จ้างผู้ให้บริการ call center รับเรื่องและติดตามทวงถามหนี้บัตรเครดิต (ข้อมูลสมมติ)',
       description: 'ผู้ให้บริการปฏิบัติงานในประเทศ เข้าถึงข้อมูลลูกค้าเพื่อติดต่อทางโทรศัพท์ในนามธนาคาร',
-      recurring: true, bankFunction: true, exclusion: 'NONE', decisionAuthority: false, offshore: false, subOutsourcing: null, cloud: false,
-      providerType: 'THIRD_PARTY', factors: { customerImpact: true, customerData: true, serviceCritical: false, criticalIT: false, regulatoryFunction: false, hardToSubstitute: false, highValue: null }
+      partnerType: 'OUTSOURCING', exclusion: 'NONE', strategicFunction: 'NONE', decisionFramework: null, formulaBased: null,
+      providerType: 'THIRD_PARTY', offshore: false, subOutsourcing: null, cloud: false,
+      factors: { riskImpact: false, customerServiceImpact: true, criticalIT: false, customerData: true, regulatoryFunction: false, hardToSubstitute: false, highValue: null }
     });
   });
 
@@ -154,7 +175,7 @@
       const r = c.result, rv = r.review;
       return `<tr>
         <td>${esc(r.id)}</td><td>${esc(r.title)}</td><td>${catPill(r.category)}${r.provisional ? ' <span class="tag">ชั่วคราว</span>' : ''}</td>
-        <td>${confTh[r.confidence]}</td><td>${r.humanReview.escalate ? 'ใช่' : '-'}</td>
+        <td>${confTh[r.confidence]}</td><td>${r.reportToBOT ? 'ใช่' : '-'}</td><td>${r.humanReview.escalate ? 'ใช่' : '-'}</td>
         <td>${rv ? `${catPill(rv.finalCategory)}<br><span class="hint">${esc(rv.decision)} โดย ${esc(rv.reviewer)} · ${esc(rv.ts)}${rv.reason ? '<br>เหตุผล: ' + esc(rv.reason) : ''}</span>` : '<span class="hint">รอสอบทาน</span>'}</td>
         <td><button class="btn secondary" data-open="${i}">เปิด</button> <button class="btn secondary" data-review="${i}">สอบทาน</button> <button class="btn danger" data-del="${i}">ลบ</button></td>
       </tr>`;
@@ -171,8 +192,8 @@
         </div>
         <p class="hint">Import: ไฟล์ JSON เป็น array ของรายการงาน (รูปแบบเดียวกับ input ของ agent — ดู docs/outsourcing-classifier.md)</p>
         <div class="table-wrap"><table>
-          <thead><tr><th>รหัส</th><th>งาน</th><th>ผลของ Agent</th><th>ความเชื่อมั่น</th><th>Escalate</th><th>ผลสอบทาน (มนุษย์)</th><th></th></tr></thead>
-          <tbody>${rows || '<tr><td colspan="7" class="hint">ยังไม่มีรายการ</td></tr>'}</tbody>
+          <thead><tr><th>รหัส</th><th>งาน</th><th>ผลของ Agent</th><th>ความเชื่อมั่น</th><th>รายงาน ธปท.</th><th>Escalate</th><th>ผลสอบทาน (มนุษย์)</th><th></th></tr></thead>
+          <tbody>${rows || '<tr><td colspan="8" class="hint">ยังไม่มีรายการ</td></tr>'}</tbody>
         </table></div>
       </div>`;
     $('#btnCsv').addEventListener('click', () => download('outsourcing-classification.csv', A.toCSV(state.cases.map(c => c.result)), 'text/csv'));
@@ -236,27 +257,29 @@
 
   // ---------------- criteria ----------------
   function renderCriteria() {
-    const cats = Object.values(CFG.CATEGORIES).sort((a, b) => b.rank - a.rank).map(c => `<tr><td>${catPill(c.code)}</td><td>${esc(c.summary)}</td><td>${esc(c.action)}</td></tr>`).join('');
-    const fts = CFG.FUNCTION_TYPES.map(f => `<tr><td>${esc(f.th)}</td><td>${esc(f.baseline)}</td><td class="hint">${esc(f.keywords.join(', '))}</td></tr>`).join('');
-    const mf = CFG.MATERIALITY_FACTORS.map(f => `<tr><td>${esc(f.th)}</td><td>${f.critical ? 'วิกฤต (Material ทันที)' : '+' + f.weight}</td></tr>`).join('');
-    const refs = Object.values(CFG.REFERENCES).map(r => `<tr><td>${esc(r.regulator)}</td><td>${esc(r.title)}</td><td>${esc(r.number)}</td><td>${r.verified ? 'ตรวจแล้ว' : '<span class="tag">ต้องตรวจสอบ</span>'}</td></tr>`).join('');
+    const cats = Object.values(CFG.CATEGORIES).sort((a, b) => b.rank - a.rank).map(c => `<tr><td>${catPill(c.code)}</td><td>${esc(c.summary)}</td><td>${esc(c.action)}</td><td>${esc(c.clause)}</td></tr>`).join('');
+    const sfs = CFG.STRATEGIC_FUNCTIONS.map(f => `<tr><td>${esc(f.group)}</td><td>${esc(f.th)}${f.credit ? ' <span class="tag">formula based rule (FAQ 9)</span>' : ''}</td></tr>`).join('');
+    const mf = CFG.MATERIALITY_FACTORS.map(f => `<tr><td>${esc(f.th)}</td><td>${f.critical ? 'มีนัยสำคัญทันที' : '+' + f.weight}</td><td>${esc(f.source)}</td></tr>`).join('');
+    const refs = Object.values(CFG.REFERENCES).map(r => `<tr><td>${esc(r.regulator)}</td><td>${esc(r.title)}</td><td>${esc(r.number)}</td><td>${verTag(r)}${r.source ? ` <a href="${esc(r.source)}" target="_blank" rel="noopener">ต้นฉบับ</a>` : ''}</td></tr>`).join('');
     $('#tab-criteria').innerHTML = `
-      <div class="note">เกณฑ์ทั้งหมดเป็น <b>แม่แบบ</b> (config v${esc(CFG.VERSION)}) ออกแบบจากหลักการของประกาศ ธปท. ว่าด้วยการใช้บริการจากบุคคลภายนอก — DBR ต้องเทียบกับประกาศฉบับจริงและแก้ไขใน <code>app/outsourcing-config.js</code> ก่อนใช้งานจริง</div>
+      <div class="info">เกณฑ์หลักถอดความจาก <b>${esc(CFG.SNS16)}</b> เรื่อง หลักเกณฑ์การใช้บริการจากพันธมิตรทางธุรกิจ (business partner) ของสถาบันการเงิน (config v${esc(CFG.VERSION)}) — อ่านจาก PDF ทางการ (ฉบับสแกน) โดยผู้ช่วย AI ควรให้ DBR ทวนข้อความกับต้นฉบับ
+      · เกณฑ์นัยสำคัญแบบถ่วงน้ำหนัก ข้อยกเว้น และคำสำคัญ เป็น<b>เกณฑ์ภายในแม่แบบ</b> (ประกาศให้สถาบันการเงินกำหนดเอง — FAQ ข้อ 19) แก้ไขได้ใน <code>app/outsourcing-config.js</code></div>
       <div class="card"><h2>ขั้นตอนการตัดสินใจของ Agent</h2><ol>
         <li>ปิดบังข้อมูลส่วนบุคคลในคำอธิบาย (PDPA)</li>
-        <li>ระบุประเภทกลุ่มงาน (ผู้ใช้เลือก หรือ agent แนะนำจากคำสำคัญ — ต้องยืนยัน)</li>
-        <li>ตรวจขอบเขต: ต่อเนื่อง? เป็นงานของธนาคาร? เข้าข้อยกเว้น? → ถ้าไม่เข้าข่าย = ไม่ใช่ outsourcing</li>
-        <li>ตรวจงานที่ต้องคงไว้กับธนาคาร (อำนาจตัดสินใจ/ความรับผิดชอบหลัก)</li>
-        <li>ประเมินนัยสำคัญ: ปัจจัยวิกฤต หรือคะแนนรวม ≥ ${CFG.MATERIALITY_THRESHOLD}</li>
-        <li>งานสำคัญ + ต่างประเทศ/ส่งต่อช่วง → อาจต้องขออนุญาต ธปท.</li>
-        <li>เพิ่มข้อกำหนดจาก regulator อื่น (PDPA, IT Risk, Cloud, CII, Market Conduct, AML, ข้อมูลเครดิต, AI)</li>
+        <li>ขอบเขต: เป็นพันธมิตรทางธุรกิจ (outsourcing / banking agent / พันธมิตรรูปแบบอื่น) หรือเข้าข้อยกเว้นภายใน</li>
+        <li>Strategic function (เอกสารแนบ 1): ถ้าใช่ → ธนาคารกำหนดกรอบการตัดสินใจหรือเป็นผู้อนุมัติขั้นสุดท้าย? (FAQ ข้อ 9) → ถ้าไม่ใช่ ผู้ให้บริการเป็นบริษัทในกลุ่ม? (ข้อ 5.3.1(2))</li>
+        <li>งานวิเคราะห์/อนุมัติสินเชื่อที่ไม่เป็น formula based → ขออนุญาต ธปท. เป็นรายกรณี (FAQ ข้อ 9)</li>
+        <li>นัยสำคัญ (FAQ ข้อ 19 + เกณฑ์ภายใน) → รายงาน ธปท. ประจำปีผ่าน Data Acquisition (ข้อ 5.4, FAQ ข้อ 18); banking agent รายงานทุกราย</li>
+        <li>ข้อกำหนดเพิ่มเติม: IT Risk (FAQ ข้อ 20), ต่างประเทศ, จ้างช่วง, PDPA, CII, BCM, Market Conduct, AML, ทวงถามหนี้, ข้อมูลเครดิต, AI</li>
         <li>คำตอบ "ไม่ทราบ" → ถามกลับ และให้ผลชั่วคราวแบบเข้มงวดกว่า</li>
         <li>ผู้สอบทาน (มนุษย์) ยืนยันหรือปรับผลพร้อมเหตุผล — บันทึก audit trail</li>
-      </ol></div>
-      <div class="card"><h2>ประเภทผลลัพธ์</h2><div class="table-wrap"><table><thead><tr><th>ประเภท</th><th>ความหมาย</th><th>สิ่งที่ต้องทำ</th></tr></thead><tbody>${cats}</tbody></table></div></div>
+      </ol>
+      <h3>หลักการ strategic function (เอกสารแนบ 1)</h3><ol>${CFG.STRATEGIC_PRINCIPLES.map(p => `<li>${esc(p)}</li>`).join('')}</ol>
+      <p class="hint">ไม่รวม: ${esc(CFG.STRATEGIC_CARVE_OUTS[0].th)} (${esc(CFG.STRATEGIC_CARVE_OUTS[0].clause)})</p></div>
+      <div class="card"><h2>ประเภทผลลัพธ์</h2><div class="table-wrap"><table><thead><tr><th>ประเภท</th><th>ความหมาย</th><th>สิ่งที่ต้องทำ</th><th>ข้ออ้างอิง</th></tr></thead><tbody>${cats}</tbody></table></div></div>
       <div class="grid2">
-        <div class="card"><h2>ประเภทกลุ่มงาน</h2><div class="table-wrap"><table><thead><tr><th>กลุ่มงาน</th><th>จุดตั้งต้น</th><th>คำสำคัญ</th></tr></thead><tbody>${fts}</tbody></table></div></div>
-        <div class="card"><h2>ปัจจัยนัยสำคัญ</h2><table><thead><tr><th>ปัจจัย</th><th>น้ำหนัก</th></tr></thead><tbody>${mf}</tbody></table></div>
+        <div class="card"><h2>ตัวอย่าง strategic function (เอกสารแนบ 1)</h2><div class="table-wrap"><table><thead><tr><th>กลุ่มงาน</th><th>งาน</th></tr></thead><tbody>${sfs}</tbody></table></div></div>
+        <div class="card"><h2>ปัจจัยนัยสำคัญ</h2><table><thead><tr><th>ปัจจัย</th><th>น้ำหนัก</th><th>ที่มา</th></tr></thead><tbody>${mf}</tbody></table></div>
       </div>
       <div class="card"><h2>แหล่งอ้างอิง</h2><div class="table-wrap"><table><thead><tr><th>Regulator</th><th>เรื่อง</th><th>เลขที่/มาตรา</th><th>สถานะ</th></tr></thead><tbody>${refs}</tbody></table></div></div>`;
   }

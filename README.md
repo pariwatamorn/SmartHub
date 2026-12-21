@@ -5,7 +5,7 @@
 2. **กำหนด Annual Compliance Program (ACP)** แบบ risk-based เป็นร่างให้มนุษย์ทบทวน/อนุมัติ
 3. **แนะนำผู้รับผิดชอบ** — คู่มือหลักการ เกณฑ์การให้คะแนน และ RACI ในระบบ
 4. **ควบคุมตามเกณฑ์ Blue Book** — ชุดตรวจ 12 ข้อ (แม่แบบ ปรับให้ตรงฉบับจริงได้)
-5. **Outsourcing Classification Agent** — จัดประเภทกลุ่มงานที่ใช้บริการจากบุคคลภายนอกตามหลักเกณฑ์ ธปท. (`app/outsourcing.html`, ดู `docs/outsourcing-classifier.md`)
+5. **Outsourcing Classification Agent** — จัดประเภทกลุ่มงานที่ใช้บริการจากบุคคลภายนอกตามประกาศ ธปท. ที่ สนส. 16/2563 (`app/outsourcing.html`, ดู `docs/outsourcing-classifier.md`)
 
 ## เริ่มใช้งาน
 เปิด `app/index.html` ในเบราว์เซอร์ (ไม่มี dependency, ไม่ส่งข้อมูลออกภายนอก)
@@ -24,7 +24,7 @@ npm test
 | `docs/methodology.md` | หลักการประเมินและการกำหนด ACP |
 | `docs/user-guide.md` | คู่มือแยกตามบทบาท |
 | `tests/engine.test.js` | unit tests |
-| `app/outsourcing-config.js` | เกณฑ์จัดประเภท outsourcing (แม่แบบ — ต้องตรวจสอบกับประกาศ ธปท. ฉบับจริง) |
+| `app/outsourcing-config.js` | เกณฑ์จัดประเภทตาม สนส. 16/2563 (ถอดความจากฉบับทางการ) + เกณฑ์ภายในแม่แบบ |
 | `app/outsourcing-agent.js` | Outsourcing Classification Agent (rule engine อธิบายได้ + PDPA guard + human review) |
 | `app/outsourcing.html`, `outsourcing-ui.js` | หน้าจอ agent: จัดประเภท ทะเบียน สอบทาน audit trail |
 | `agents/outsourcing-classifier/system-prompt.md` | system prompt + tool schema สำหรับใช้กับ LLM |
