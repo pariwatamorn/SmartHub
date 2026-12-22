@@ -1,5 +1,7 @@
 /* Business logic — ทุก method รับ user และบังคับสิทธิ์เองที่ชั้นนี้ (ไม่พึ่ง UI) */
 'use strict';
+const crypto = require('node:crypto');
+const AI = require('./ai.js');
 const D = require('./domain.js');
 const { hashPassword, verifyPassword, passwordProblem, randomPassword } = require('./auth.js');
 const { CFG, Engine, TYPES } = D;
@@ -17,7 +19,8 @@ const cleanText = v => {
 const CONFLICT = 'รายการนี้ถูกแก้ไขโดยผู้อื่นแล้ว กรุณาโหลดใหม่';
 const ACP_STATES = { DRAFT: 'ร่าง', SUBMITTED: 'รออนุมัติ', APPROVED: 'อนุมัติแล้ว' };
 
-function createService(store, clock = D.today) {
+/** ai = ผลของ AI.fromEnv() หรือ null เมื่อปิดใช้ */
+function createService(store, clock = D.today, ai = null) {
   // ---------- records ----------
   const visible = (user, type) => store.records(type).filter(r => D.canRead(user, r.type, r.data));
   function getRecord(user, id) {
@@ -60,6 +63,7 @@ function createService(store, clock = D.today) {
       transitions: D.availableTransitions(user, rec).map(x => ({ action: x.action, th: x.th, comment: !!x.comment, blocked: x.blocked })),
       links: { out, in: inn },
       history: store.q('SELECT ts, username, action, detail FROM audit_log WHERE entity = ? ORDER BY seq DESC').all(id).map(h => ({ ...h, detail: JSON.parse(h.detail) })),
+      ai: aiOrigin(id), canAiAssist: rec.type === 'regchange' && rec.status === 'ASSESSING' && D.canMake(user, rec.type, rec.data),
       assessment: rec.type === 'risk' ? Engine.assessRisk(D.toEngineRisk(rec), CFG) : undefined,
       measurements: rec.type === 'kri' ? kriMeasures(id) : undefined,
       canMeasure: rec.type === 'kri' && canMeasure(user, rec)
@@ -81,28 +85,28 @@ function createService(store, clock = D.today) {
     if (errors.length) fail(422, 'ข้อมูลไม่ถูกต้อง', errors);
     return store.tx(() => { checkRefs(user, type, data); return { id: insert(user, type, data) }; });
   }
-  function update(user, id, { version, data: input } = {}) {
-    return store.tx(() => {
-      const rec = getRecord(user, id);
-      if (rec.version !== version) fail(409, CONFLICT);
-      const allowed = D.editableFields(user, rec);
-      if (!allowed.length) fail(403, 'แก้ไขรายการในสถานะนี้ไม่ได้ หรือไม่มีสิทธิ์');
-      const { data, errors } = D.parseData(rec.type, input, { partial: true });
-      if (errors.length) fail(422, 'ข้อมูลไม่ถูกต้อง', errors);
-      const same = (a, b) => JSON.stringify(D.empty(a) ? null : a) === JSON.stringify(D.empty(b) ? null : b);
-      const changes = {};
-      for (const [k, v] of Object.entries(data)) if (!same(v, rec.data[k])) changes[k] = [rec.data[k] ?? null, v];
-      const denied = Object.keys(changes).filter(k => !allowed.includes(k));
-      if (denied.length) fail(403, `ไม่มีสิทธิ์แก้ไขฟิลด์: ${denied.join(', ')}`);
-      if (rec.type === 'kri' && changes.frequency && kriMeasures(id).length) fail(422, 'มีผลวัดแล้ว เปลี่ยนความถี่ไม่ได้ — ให้ยกเลิกและสร้าง KRI ใหม่');
-      if (!Object.keys(changes).length) return { version: rec.version };
-      checkRefs(user, rec.type, data, rec.data);
-      const next = { ...rec.data, ...data };
-      if (TYPES[rec.type].derive) TYPES[rec.type].derive(next);
-      if (!store.updateRecord(rec, { data: next, makers: [...new Set([...rec.makers, user.username])] }, user.username)) fail(409, CONFLICT);
-      store.audit(user.username, 'UPDATE', id, { changes });
-      return { version: rec.version + 1 };
-    });
+  const update = (user, id, body) => store.tx(() => applyUpdate(user, id, body));
+  /** ต้องเรียกภายใน tx */
+  function applyUpdate(user, id, { version, data: input } = {}, extra) {
+    const rec = getRecord(user, id);
+    if (rec.version !== version) fail(409, CONFLICT);
+    const allowed = D.editableFields(user, rec);
+    if (!allowed.length) fail(403, 'แก้ไขรายการในสถานะนี้ไม่ได้ หรือไม่มีสิทธิ์');
+    const { data, errors } = D.parseData(rec.type, input, { partial: true });
+    if (errors.length) fail(422, 'ข้อมูลไม่ถูกต้อง', errors);
+    const same = (a, b) => JSON.stringify(D.empty(a) ? null : a) === JSON.stringify(D.empty(b) ? null : b);
+    const changes = {};
+    for (const [k, v] of Object.entries(data)) if (!same(v, rec.data[k])) changes[k] = [rec.data[k] ?? null, v];
+    const denied = Object.keys(changes).filter(k => !allowed.includes(k));
+    if (denied.length) fail(403, `ไม่มีสิทธิ์แก้ไขฟิลด์: ${denied.join(', ')}`);
+    if (rec.type === 'kri' && changes.frequency && kriMeasures(id).length) fail(422, 'มีผลวัดแล้ว เปลี่ยนความถี่ไม่ได้ — ให้ยกเลิกและสร้าง KRI ใหม่');
+    if (!Object.keys(changes).length && !extra) return { version: rec.version };
+    checkRefs(user, rec.type, data, rec.data);
+    const next = { ...rec.data, ...data };
+    if (TYPES[rec.type].derive) TYPES[rec.type].derive(next);
+    if (!store.updateRecord(rec, { data: next, makers: [...new Set([...rec.makers, user.username])] }, user.username)) fail(409, CONFLICT);
+    store.audit(user.username, 'UPDATE', id, { changes, ...extra });
+    return { version: rec.version + 1 };
   }
   function transition(user, id, { action, version, comment } = {}) {
     return store.tx(() => {
@@ -118,6 +122,107 @@ function createService(store, clock = D.today) {
       store.audit(user.username, 'TRANSITION', id, { action, from: rec.status, to, comment: note });
       if (rec.type === 'risk' && ['CONFIRMED', 'RETIRED'].includes(to)) reopenAcpIfStale(user);
       return { status: to };
+    });
+  }
+
+  // ---------- AI ช่วยร่าง RCM ----------
+  // งานค้างจากการปิดระบบกลางคันจะไม่มีวันเสร็จ
+  store.q("UPDATE ai_drafts SET status='FAILED', error='ระบบหยุดทำงานระหว่างวิเคราะห์ กรุณาสั่งใหม่', finished_at=? WHERE status='RUNNING'").run(store.now());
+  const aiOrigin = id => {
+    const r = store.q('SELECT id, username, finished_at, unchanged FROM ai_drafts WHERE record_id = ? ORDER BY finished_at DESC LIMIT 1').get(id);
+    return r && { draftId: r.id, by: r.username, at: r.finished_at, unchanged: JSON.parse(r.unchanged) };
+  };
+  /** รายการเป้าหมายต้องอยู่ในขั้นวิเคราะห์ ซึ่งยังต้องผ่าน maker–checker ต่อ */
+  function aiTarget(user, id) {
+    const rec = getRecord(user, id);
+    if (rec.type !== 'regchange' || rec.status !== 'ASSESSING' || !D.canMake(user, rec.type, rec.data)) fail(422, 'ใช้ AI ช่วยร่างได้เฉพาะ RCM ที่อยู่ในขั้นวิเคราะห์ผลกระทบ');
+    return rec;
+  }
+  function aiStart(user, { text, sourceUrl, recordId, confirmed } = {}) {
+    requireRole(user, D.SECOND_LINE);
+    if (!ai) fail(503, 'ยังไม่ได้เปิดใช้ AI ในระบบนี้');
+    if (confirmed !== true) fail(422, 'ต้องยืนยันว่าเป็นตัวบทที่เผยแพร่ทั่วไป ไม่มีข้อมูลภายในหรือข้อมูลลูกค้า');
+    const source = typeof text === 'string' ? text.trim() : '';
+    if (source.length < 200) fail(422, 'กรุณาวางตัวบทกฎเกณฑ์อย่างน้อย 200 ตัวอักษร');
+    if (source.length > AI.MAX_SOURCE) fail(422, `ตัวบทยาวเกิน ${AI.MAX_SOURCE.toLocaleString('en')} ตัวอักษร กรุณาแบ่งเป็นส่วน`);
+    if (D.containsPersonalId(source)) fail(422, 'พบเลขที่เข้าข่ายเลขบัตรประชาชน/เลขบัตรชำระเงินในตัวบท กรุณาลบออก');
+    const url = D.parseData('regchange', { sourceUrl: sourceUrl || null }, { partial: true });
+    if (url.errors.length) fail(422, 'ข้อมูลไม่ถูกต้อง', url.errors);
+    const register = ai.shareRegister ? {
+      units: unitNames(), obligations: store.records('obligation').filter(r => r.status !== 'RETIRED').map(r => ({ id: r.id, regulator: r.data.regulator, title: r.data.title }))
+    } : null;
+    const id = store.tx(() => {
+      if (recordId) aiTarget(user, recordId);
+      if (store.q("SELECT 1 FROM ai_drafts WHERE username = ? AND status = 'RUNNING'").get(user.username)) fail(409, 'มีงานวิเคราะห์ของคุณที่ยังไม่เสร็จ กรุณารอ');
+      const since = new Date(Date.now() - 86400000).toISOString();
+      if (store.q('SELECT COUNT(*) AS n FROM ai_drafts WHERE username = ? AND created_at > ?').get(user.username, since).n >= ai.dailyLimit) fail(429, `ใช้ AI ครบ ${ai.dailyLimit} ครั้งใน 24 ชั่วโมงแล้ว`);
+      const id = store.nextId('AI');
+      store.q("INSERT INTO ai_drafts (id, username, status, target_id, source, source_url, model, created_at) VALUES (?,?,'RUNNING',?,?,?,?,?)").run(id, user.username, recordId || null, source, url.data.sourceUrl, ai.model, store.now());
+      store.audit(user.username, 'AI_REQUEST', id, { model: ai.model, promptVersion: AI.PROMPT_VERSION, recordId: recordId || undefined, chars: source.length, sourceSha256: crypto.createHash('sha256').update(source).digest('hex'), registerShared: !!register });
+      return id;
+    });
+    // เรียกโมเดลนอก transaction และไม่ให้คำขอ HTTP รอ (proxy มักตัดที่ 60 วินาที)
+    aiJobs.set(id, runAi(user, id, source, register).finally(() => aiJobs.delete(id)));
+    return { id };
+  }
+  const aiJobs = new Map();
+  async function runAi(user, id, source, register) {
+    let status = 'DONE', result = null, error = null, log;
+    try {
+      const out = await ai.draft(AI.buildPrompt(source, register));
+      result = AI.verify(out.raw, source, register);
+      log = { model: out.model, usage: out.usage, result };
+    } catch (e) {
+      const known = e instanceof AI.AiError, c = e.cause || e;
+      console.error(`${store.now()} ${id} ${c.name}${c.status ? ` ${c.status}` : ''}`, known ? '' : e);
+      status = 'FAILED'; error = known ? e.message : 'เกิดข้อผิดพลาดระหว่างวิเคราะห์ กรุณาลองใหม่'; log = { error };
+    }
+    try {
+      store.tx(() => {
+        store.q('UPDATE ai_drafts SET status=?, result=?, error=?, model=COALESCE(?, model), finished_at=? WHERE id=?').run(status, result && JSON.stringify(result), error, log.model || null, store.now(), id);
+        store.audit(user.username, status === 'DONE' ? 'AI_RESULT' : 'AI_FAILED', id, log);
+      });
+    } catch (e) { console.error(`${id} บันทึกผล AI ไม่สำเร็จ`, e); }
+  }
+  function aiDraft(user, id) {
+    requireRole(user, D.OVERSIGHT);
+    const r = store.q('SELECT * FROM ai_drafts WHERE id = ?').get(id);
+    if (!r) fail(404, 'ไม่พบร่าง');
+    const target = r.target_id && store.record(r.target_id);
+    return {
+      id: r.id, by: r.username, status: r.status, error: r.error, model: r.model, createdAt: r.created_at, finishedAt: r.finished_at, source: r.source, sourceUrl: r.source_url, recordId: r.record_id,
+      result: r.result && JSON.parse(r.result), target: target ? { id: target.id, version: target.version, data: target.data } : null,
+      canAccept: r.status === 'DONE' && !r.record_id && r.username === user.username && D.SECOND_LINE.includes(user.role)
+    };
+  }
+  const aiDrafts = user => {
+    requireRole(user, D.SECOND_LINE);
+    return store.q('SELECT id, status, created_at AS createdAt, record_id AS recordId, target_id AS targetId, result FROM ai_drafts WHERE username = ? ORDER BY created_at DESC, id DESC LIMIT 20').all(user.username)
+      .map(({ result, ...r }) => ({ ...r, title: result ? JSON.parse(result).fields.title : null }));
+  };
+  /** ผู้ใช้รับร่างหลังแก้ไขแล้ว → RCM อยู่ในขั้นวิเคราะห์ และ obligation ที่เลือกเป็นร่าง "ต้องตรวจสอบ" เสมอ */
+  function aiAccept(user, draftId, { data: input, obligations = [], version } = {}) {
+    return store.tx(() => {
+      const d = aiDraft(user, draftId);
+      if (!d.canAccept) fail(d.recordId ? 409 : 403, d.recordId ? `ร่างนี้ใช้ไปแล้วที่ ${d.recordId}` : 'รับร่างนี้ไม่ได้');
+      if (!Array.isArray(obligations) || !obligations.every(i => Number.isInteger(i) && d.result.obligations[i])) fail(422, 'รายการ Obligation ไม่ถูกต้อง');
+      const { data, errors } = D.parseData('regchange', input);
+      if (errors.length) fail(422, 'ข้อมูลไม่ถูกต้อง', errors);
+      const old = d.target ? aiTarget(user, d.target.id).data : {};
+      checkRefs(user, 'regchange', data, old);
+      const made = [...new Set(obligations)].map(i => {
+        const { quote, ...x } = d.result.obligations[i];
+        const ob = D.parseData('obligation', { ...x, regulator: data.regulator, businessUnit: data.businessUnit, regulation: data.regulation, sourceVerified: 'NO' });
+        if (ob.errors.length) fail(422, `Obligation “${x.title}” ไม่ถูกต้อง`, ob.errors);
+        return insert(user, 'obligation', ob.data, { ai: { draftId, quote } });
+      });
+      data.obligationIds = [...(data.obligationIds || []), ...made];
+      const s = d.result.fields, unchanged = Object.keys(s).filter(k => !D.empty(s[k]) && k !== 'obligationIds' && s[k] === data[k]);
+      const mark = { ai: { draftId, unchanged } };
+      let id = d.target && d.target.id;
+      if (id) applyUpdate(user, id, { version, data }, mark); else id = insert(user, 'regchange', data, mark);
+      store.q('UPDATE ai_drafts SET record_id = ?, unchanged = ? WHERE id = ?').run(id, JSON.stringify(unchanged), draftId);
+      return { id, obligations: made };
     });
   }
 
@@ -432,10 +537,11 @@ function createService(store, clock = D.today) {
     return {};
   }
 
+  const unitNames = (recs = store.records()) => [...new Set([...store.q('SELECT DISTINCT unit FROM users WHERE unit IS NOT NULL').all().map(u => u.unit), ...recs.map(r => r.data.businessUnit)])].filter(Boolean).sort();
   function meta(user) {
-    const units = [...new Set([...store.q('SELECT DISTINCT unit FROM users WHERE unit IS NOT NULL').all().map(u => u.unit), ...visible(user).map(r => r.data.businessUnit)])].filter(Boolean).sort();
+    const units = unitNames(visible(user));
     return {
-      user, roles: D.ROLES, units, today: clock(), regulators: CFG.REGULATORS, riskLevels: CFG.RISK_LEVELS.map(({ level, th, min, max }) => ({ level, th, min, max })),
+      user, ai: ai && D.SECOND_LINE.includes(user.role) ? { shareRegister: ai.shareRegister, maxSource: AI.MAX_SOURCE } : null, roles: D.ROLES, units, today: clock(), regulators: CFG.REGULATORS, riskLevels: CFG.RISK_LEVELS.map(({ level, th, min, max }) => ({ level, th, min, max })),
       types: Object.fromEntries(Object.entries(TYPES).map(([k, d]) => [k, { th: d.th, short: d.short, fields: d.fields, states: d.flow.states, canCreate: d.makers.includes(user.role) }]))
     };
   }
@@ -446,7 +552,9 @@ function createService(store, clock = D.today) {
     dashboard, report, exportCsv, importCra, auditList,
     auditVerify: user => { requireRole(user, D.OVERSIGHT); return store.verifyAudit(); },
     users: user => { requireRole(user, ['ADMIN']); return store.q('SELECT username, display, role, unit, active, must_change AS mustChange, locked_until > ? AS locked FROM users ORDER BY username').all(Date.now()); },
-    createUser, updateUser, changePassword
+    createUser, updateUser, changePassword, aiStart, aiDraft, aiDrafts, aiAccept,
+    /** รองานของร่างให้จบ (ใช้ในการทดสอบ) */
+    aiSettled: id => aiJobs.get(id)
   };
 }
 module.exports = { createService, ApiError };

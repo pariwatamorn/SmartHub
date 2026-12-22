@@ -33,7 +33,7 @@ button:hover, .btn:hover { background: var(--hover); text-decoration: none; }
 button:disabled { opacity: .5; cursor: not-allowed; }
 .link { border: 0; padding: 0; background: none; color: var(--brand); } .link:hover { background: none; text-decoration: underline; }
 input, select, textarea { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; width: 100%; }
-input[type=checkbox] { width: auto; } textarea { min-height: 84px; resize: vertical; }
+input[type=checkbox] { width: auto; } textarea { min-height: 84px; max-height: 480px; field-sizing: content; resize: vertical; }
 .search { width: 260px; max-width: 100%; } .auto { width: auto; }
 .scroll { overflow-x: auto; margin: 0 -18px; padding: 0 18px; }
 table { border-collapse: collapse; width: 100%; } th { text-align: left; font-weight: 600; font-size: .85rem; color: var(--muted); white-space: nowrap; }
@@ -56,6 +56,10 @@ form.panel > .actions { margin-top: 18px; } form.panel > .note { margin: 18px 0 
 dl { display: grid; grid-template-columns: minmax(130px, 220px) minmax(0, 1fr); gap: 10px 18px; margin: 0; } dt { color: var(--muted); font-size: .9rem; } dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .note { background: color-mix(in srgb, var(--warning) 14%, var(--surface)); border-radius: 6px; padding: 10px 14px; margin: 0 0 14px; } .note ul, .err ul { margin: 4px 0 0; padding-left: 20px; }
 .err { background: color-mix(in srgb, var(--critical) 13%, var(--surface)); border-radius: 6px; padding: 10px 14px; margin: 0 0 14px; } .err:empty { display: none; }
+blockquote { margin: 4px 0 8px; padding-left: 10px; border-left: 2px solid var(--line); color: var(--muted); font-size: .88rem; overflow-wrap: anywhere; }
+.even { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); } .tall { min-height: 320px; } .gap { margin-top: 24px; }
+.check, .cand { display: flex; gap: 10px; align-items: baseline; } .cand { padding: 10px 0; border-top: 1px solid var(--line); } .cand > span { min-width: 0; }
+.ev { padding: 10px 0; border-top: 1px solid var(--line); } .ev:first-of-type { border-top: 0; padding-top: 0; } details.panel > .pre { margin-top: 10px; max-height: 420px; overflow: auto; }
 .hist { list-style: none; margin: 0; padding: 0; } .hist li { padding: 8px 0; border-bottom: 1px solid var(--line); font-size: .9rem; } .hist li:last-child { border: 0; }
 .plain { margin: 0; padding-left: 20px; } .empty { color: var(--muted); padding: 10px 0; margin: 0; }
 .foot { color: var(--muted); font-size: .82rem; margin-top: 28px; max-width: 80ch; }
@@ -63,7 +67,7 @@ dialog { border: 1px solid var(--line); border-radius: 10px; background: var(--s
 .login { min-height: 100vh; display: grid; place-items: center; padding: 16px; } .login form { width: min(380px, 100%); display: grid; gap: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 26px; } .login p { margin: 0; }
 #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 9px 18px; border-radius: 8px; opacity: 0; pointer-events: none; transition: opacity .2s; } #toast.on { opacity: 1; }
 @media (max-width: 900px) {
-  .shell { display: block; } .side { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); padding: 12px; } .side nav { display: flex; overflow-x: auto; gap: 4px; } .side nav a { white-space: nowrap; } .side nav p { display: none; } .logo { padding-bottom: 8px; } .me { padding-top: 8px; } main { padding: 16px; } .split { grid-template-columns: minmax(0, 1fr); } dl { grid-template-columns: minmax(0, 1fr); gap: 2px; } dd { margin-bottom: 10px; }
+  .shell { display: block; } .side { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); padding: 12px; } .side nav { display: flex; overflow-x: auto; gap: 4px; } .side nav a { white-space: nowrap; } .side nav p { display: none; } .logo { padding-bottom: 8px; } .me { padding-top: 8px; } main { padding: 16px; } .split, .even { grid-template-columns: minmax(0, 1fr); } dl { grid-template-columns: minmax(0, 1fr); gap: 2px; } dd { margin-bottom: 10px; }
 }
 @media (prefers-reduced-motion: reduce) { #toast { transition: none; } }
 @media print { .side, .noprint, #toast { display: none !important; } .shell { display: block; } main { padding: 0; max-width: none; } body { background: #fff; } .panel, .tiles { break-inside: avoid; } }

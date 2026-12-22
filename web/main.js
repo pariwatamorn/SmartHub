@@ -104,7 +104,7 @@
     }
     shell(); route();
   }
-  const pages = { '': home, list, r: record, new: createPage, acp, bluebook, universe, report, audit, users };
+  const pages = { '': home, list, r: record, new: createPage, acp, bluebook, universe, report, audit, users, ai };
   async function route() {
     if (!M) return;
     const [, page = '', ...args] = location.hash.replace(/^#/, '').split('/').map(decodeURIComponent);
@@ -159,7 +159,7 @@
     const rows = await api('GET', `/records?type=${enc(type)}`);
     const extra = { risk: ['Residual', x => (x.level ? `${x.score} ${levelTag(x.level)}` : levelTag())], issue: ['ความรุนแรง', x => tag(...SEV[x.severity])], regchange: ['ผลกระทบ', x => (x.severity ? tag(...SEV[x.severity]) : '–')], kri: ['ผลล่าสุด', x => `${ragTag(x.rag)}<div class="small muted">${esc(x.value || '')}</div>`], obligation: ['การควบคุม', x => (x.controls ? x.controls : '<span class="late">ไม่มี</span>')] }[type];
     const hasDl = ['issue', 'test', 'regchange', 'policy', 'risk'].includes(type), hasReg = T.fields.some(f => f.key === 'regulator');
-    el.innerHTML = head(esc(T.th), '', `${rows.length ? `<a class="btn" href="/api/export/${type}" download>ส่งออก CSV</a>` : ''}${type === 'risk' && second() ? '<label class="btn">นำเข้าจากแอป CRA (JSON)<input type="file" id="imp" accept="application/json" hidden></label>' : ''}${T.canCreate ? `<a class="btn primary" href="#/new/${type}">เพิ่ม ${esc(T.short)}</a>` : ''}`) +
+    el.innerHTML = head(esc(T.th), '', `${rows.length ? `<a class="btn" href="/api/export/${type}" download>ส่งออก CSV</a>` : ''}${type === 'risk' && second() ? '<label class="btn">นำเข้าจากแอป CRA (JSON)<input type="file" id="imp" accept="application/json" hidden></label>' : ''}${type === 'regchange' && T.canCreate ? '<a class="btn" href="#/ai">ร่างด้วย AI</a>' : ''}${T.canCreate ? `<a class="btn primary" href="#/new/${type}">เพิ่ม ${esc(T.short)}</a>` : ''}`) +
       `<section class="panel"><div class="actions noprint"><input class="search" type="search" placeholder="ค้นหารหัส ชื่อเรื่อง หน่วยงาน" aria-label="ค้นหา"><select class="auto" aria-label="กรองสถานะ"><option value="">ทุกสถานะ</option>${Object.entries(T.states).map(([k, s]) => `<option value="${k}">${esc(s.th)}</option>`).join('')}</select><span class="muted small" id="cnt"></span></div><div id="tbl"></div></section>`;
     const draw = () => {
       const q = $('input[type=search]', el).value.trim().toLowerCase(), s = $('select', el).value;
@@ -235,18 +235,20 @@
   const ACTION = { CREATE: 'สร้างรายการ', UPDATE: 'แก้ไข', MEASURE: 'บันทึกผล KRI' };
   function historyItem(type, h) {
     const T = M.types[type], d = h.detail; let t = ACTION[h.action] || h.action, more = '';
+    const byAi = d.ai ? `<div>ใช้ร่างจาก AI ${aiLink(d.ai.draftId)}${d.ai.quote ? `<blockquote>${esc(d.ai.quote)}</blockquote>` : ''}</div>` : '';
     if (h.action === 'TRANSITION') t = `${T.states[d.from].th} → ${T.states[d.to].th}`;
     if (h.action === 'MEASURE') more = `งวด ${esc(d.period)} = ${esc(d.value)}${d.previous ? ` (เดิม ${esc(d.previous.value)})` : ''}`;
     if (h.action === 'UPDATE') more = `<details><summary>${Object.keys(d.changes).length} ฟิลด์</summary>${Object.entries(d.changes).map(([k, [a, b]]) => { const f = T.fields.find(x => x.key === k) || { label: k }; return `<div class="pre"><b>${esc(f.label)}</b>: ${show(f, a)} → ${show(f, b)}</div>`; }).join('')}</details>`;
-    return `<li><b>${esc(t)}</b>${d.comment ? `<div class="pre">“${esc(d.comment)}”</div>` : ''}<div>${more}</div><div class="small muted">${esc(h.username)} · ${ts(h.ts)}</div></li>`;
+    return `<li><b>${esc(t)}</b>${d.comment ? `<div class="pre">“${esc(d.comment)}”</div>` : ''}<div>${more}</div>${byAi}<div class="small muted">${esc(h.username)} · ${ts(h.ts)}</div></li>`;
   }
   async function record(el, id, mode) {
     const r = await api('GET', `/records/${enc(id)}`), T = M.types[r.type];
     if (mode === 'edit' && r.editable.length) return editor(el, r.type, r.data, r.editable, `แก้ไข ${esc(r.id)}`, async d => { await api('PUT', `/records/${enc(id)}`, { version: r.version, data: d }); location.hash = `#/r/${id}`; }, `#/r/${id}`);
     const links = l => l.map(x => `<li><div>${rlink(x)} ${esc(x.title)}<div class="small muted">${esc(M.types[x.type].th)}</div></div>${statusTag(x.type, x.status, x.statusTh)}</li>`).join('');
     const blocked = r.transitions.filter(t => t.blocked.length);
-    el.innerHTML = `<p class="small"><a href="#/list/${r.type}">${esc(T.th)}</a></p>` + head(esc(r.data.title), `${esc(r.id)} · ${statusTag(r.type, r.status, r.statusTh)}`, `${r.editable.length ? `<a class="btn" href="#/r/${enc(id)}/edit">แก้ไข</a>` : ''}${r.canMeasure ? '<button id="measure">บันทึกผล KRI</button>' : ''}${r.transitions.map((t, i) => `<button data-t="${i}" ${t.blocked.length ? 'disabled' : ''} class="${!t.blocked.length && !t.comment ? 'primary' : ''}">${esc(t.th)}</button>`).join('')}`) +
+    el.innerHTML = `<p class="small"><a href="#/list/${r.type}">${esc(T.th)}</a></p>` + head(esc(r.data.title), `${esc(r.id)} · ${statusTag(r.type, r.status, r.statusTh)}`, `${r.canAiAssist ? `<a class="btn" href="#/ai/new/${enc(id)}">ให้ AI ช่วยวิเคราะห์</a>` : ''}${r.editable.length ? `<a class="btn" href="#/r/${enc(id)}/edit">แก้ไข</a>` : ''}${r.canMeasure ? '<button id="measure">บันทึกผล KRI</button>' : ''}${r.transitions.map((t, i) => `<button data-t="${i}" ${t.blocked.length ? 'disabled' : ''} class="${!t.blocked.length && !t.comment ? 'primary' : ''}">${esc(t.th)}</button>`).join('')}`) +
       (blocked.length ? `<div class="note">${blocked.map(t => `<div>“${esc(t.th)}” ยังทำไม่ได้<ul>${t.blocked.map(b => `<li>${esc(b)}</li>`).join('')}</ul></div>`).join('')}</div>` : '') +
+      (r.ai ? `<div class="note">${esc(r.ai.by)} จัดทำรายการนี้โดยใช้ร่างจาก AI ${aiLink(r.ai.draftId)} ผู้สอบทานต้องเทียบกับฉบับทางการก่อนอนุมัติ${r.ai.unchanged.length ? `<br>ช่องที่รับจาก AI โดยไม่ได้แก้: ${esc(T.fields.filter(f => r.ai.unchanged.includes(f.key)).map(f => f.label).join(', '))}` : ''}</div>` : '') +
       `<div class="split"><div>${r.assessment ? `<section class="panel"><h2>ผลการประเมิน ${r.assessment.complete ? levelTag(r.assessment.residualLevel) : ''}</h2><ol class="plain">${r.assessment.explanation.map(x => `<li>${esc(x)}</li>`).join('')}</ol></section>` : ''}
       ${r.measurements ? `<section class="panel"><h2>ผลวัดรายงวด</h2>${r.measurements.length ? `<div class="scroll"><table><tr><th>งวด</th><th>ผล (${esc(r.data.uom)})</th><th>สถานะ</th><th>คำอธิบาย</th></tr>${r.measurements.slice().reverse().map(m => `<tr><td class="num">${esc(m.period)}</td><td class="num">${esc(m.value)}</td><td>${ragTag(m.rag)}</td><td>${esc(m.commentary || '–')}</td></tr>`).join('')}</table></div>` : '<p class="empty">ยังไม่มีผลวัด</p>'}</section>` : ''}
       <section class="panel"><h2>รายละเอียด</h2><dl>${T.fields.filter(f => f.type !== 'refs').map(f => `<dt>${esc(f.label)}</dt><dd>${show(f, r.data[f.key])}</dd>`).join('')}</dl></section></div>
@@ -260,6 +262,66 @@
       if (r.canMeasure) $('#measure', el).onclick = async () => {
         const ok = await ask({ title: 'บันทึกผล KRI', text: 'หากเป็นสีแดงต้องอธิบายสาเหตุและแนวทางแก้ไข การบันทึกงวดเดิมซ้ำจะแทนที่ค่าเดิมและเก็บไว้ในประวัติ', ok: 'บันทึก', fields: [{ name: 'period', label: r.data.frequency === 'MONTHLY' ? 'งวด (เช่น 2026-01)' : 'งวด (เช่น 2026-Q1)', required: true }, { name: 'value', label: `ผล (${r.data.uom})`, type: 'number', required: true }, { name: 'commentary', label: 'คำอธิบาย', type: 'textarea' }], onOk: v => api('POST', `/records/${enc(id)}/measurements`, { ...v, value: Number(v.value) }) });
         if (ok) { toast('บันทึกแล้ว'); route(); }
+      };
+    };
+  }
+
+  // ---------- AI ช่วยร่าง RCM ----------
+  const aiLink = id => (over() ? `<a href="#/ai/${enc(id)}">${esc(id)}</a>` : esc(id));
+  const AI_ST = { RUNNING: ['กำลังวิเคราะห์', 'busy'], DONE: ['รอสอบทาน', 'warning'], FAILED: ['ไม่สำเร็จ', 'critical'] };
+  function ai(el, id, target) { return !id || id === 'new' ? aiNew(el, target) : aiReview(el, id); }
+  async function aiNew(el, target) {
+    if (!second()) throw new Error('ไม่มีสิทธิ์ใช้หน้านี้');
+    const back = target ? `#/r/${enc(target)}` : '#/list/regchange';
+    const [drafts, rec] = await Promise.all([api('GET', '/ai/drafts'), target ? api('GET', `/records/${enc(target)}`) : null]);
+    const mine = drafts.length ? `<section class="panel"><h2>ร่างของฉัน</h2><ul class="todo">${drafts.map(d => `<li><div><a href="#/ai/${enc(d.id)}">${esc(d.title || d.id)}</a><div class="small muted">${esc(d.id)} · ${ts(d.createdAt)}${d.targetId ? ` · สำหรับ ${esc(d.targetId)}` : ''}</div></div>${d.recordId ? tag(`ใช้แล้วที่ ${d.recordId}`, 'good') : tag(...AI_ST[d.status])}</li>`).join('')}</ul></section>` : '';
+    const top = head(rec ? `ให้ AI ช่วยวิเคราะห์ ${esc(target)}` : 'ร่าง RCM ด้วย AI', rec ? esc(rec.data.title) : '');
+    if (!M.ai) { el.innerHTML = `${top}<section class="panel"><p class="empty">ระบบนี้ยังไม่ได้เปิดใช้ AI ผู้ดูแลระบบเปิดได้เมื่อธนาคารอนุมัติโมเดลและช่องทางเชื่อมต่อแล้ว ระหว่างนี้<a href="#/new/regchange">บันทึก RCM ด้วยตนเอง</a>ได้ตามปกติ</p></section>${mine}`; return; }
+    el.innerHTML = `${top}<form class="panel"><div class="err" role="alert"></div><div class="form">
+      <label class="field wide"><span>ตัวบทกฎเกณฑ์ฉบับทางการ <span class="req" aria-hidden="true">*</span></span><textarea name="text" class="tall" required minlength="200" maxlength="${M.ai.maxSource}"></textarea><span class="small muted">คัดลอกจากประกาศให้ครบทั้งฉบับ รวมหัวประกาศและข้อที่ว่าด้วยวันมีผลบังคับใช้</span></label>
+      <label class="field wide"><span>ลิงก์แหล่งทางการ</span><input name="sourceUrl" type="url" placeholder="https://" value="${esc(rec ? rec.data.sourceUrl : '')}"></label>
+      <label class="check wide"><input type="checkbox" name="confirmed" required><span>ยืนยันว่าเป็นตัวบทที่เผยแพร่ทั่วไป ไม่มีข้อมูลภายใน ข้อมูลลับ หรือข้อมูลลูกค้า</span></label></div>
+      <p class="small muted">ระบบจะส่งตัวบทนี้${M.ai.shareRegister ? ' พร้อมรายชื่อหน่วยงานและรหัส/ชื่อ Obligation ในทะเบียน' : ''}ไปยังบริการ AI ที่ผู้ดูแลระบบกำหนด${M.ai.shareRegister ? '' : ' โดยไม่ส่งข้อมูลในทะเบียนของธนาคาร'} ผลลัพธ์เป็นร่างให้คุณสอบทาน ไม่ใช่ข้อสรุป</p>
+      <div class="actions"><button class="primary">วิเคราะห์</button><a class="btn" href="${back}">ยกเลิก</a></div></form>${mine}`;
+    return () => { $('form', el).onsubmit = async e => {
+      e.preventDefault(); const b = $('.primary', el), f = new FormData(e.target); b.disabled = true;
+      try { const r = await api('POST', '/ai/drafts', { text: f.get('text'), sourceUrl: f.get('sourceUrl'), confirmed: f.get('confirmed') === 'on', recordId: target }); location.hash = `#/ai/${r.id}`; }
+      catch (x) { $('.err', el).innerHTML = errHtml(x); $('.err', el).scrollIntoView({ block: 'center' }); b.disabled = false; }
+    }; };
+  }
+  async function aiReview(el, id) {
+    const d = await api('GET', `/ai/drafts/${enc(id)}`), T = M.types.regchange, my = seq, label = k => T.fields.find(f => f.key === k).label;
+    const again = `#/ai/new${d.target ? `/${enc(d.target.id)}` : ''}`;
+    const source = `<details class="panel"><summary>ตัวบทที่ส่งให้ AI วิเคราะห์</summary><div class="pre small">${esc(d.source)}</div></details>`;
+    if (d.status !== 'DONE') {
+      const run = d.status === 'RUNNING';
+      el.innerHTML = head(`ร่างจาก AI ${esc(d.id)}`, tag(...AI_ST[d.status])) + `<section class="panel">${run ? '<p class="empty" role="status">AI กำลังอ่านตัวบท อาจใช้เวลาหลายนาทีหากเอกสารยาว คุณไปทำงานหน้าอื่นก่อนได้ ร่างจะรออยู่ที่หน้า “ร่างด้วย AI”</p>' : `<div class="err">${esc(d.error)}</div><a class="btn" href="${again}">เริ่มใหม่</a>`}</section>${source}`;
+      return () => { if (run) setTimeout(() => { if (my === seq) route(); }, 3000); };
+    }
+    const r = d.result, old = d.target ? d.target.data : {}, keep = (k, v) => (old[k] == null || old[k] === '' ? v : old[k]);
+    // ค่าที่คนบันทึกไว้แล้วมาก่อนเสมอ ค่าที่ AI เสนอต่างออกไปแสดงให้เลือกเอง
+    const data = { ...Object.fromEntries(Object.entries(r.fields).map(([k, v]) => [k, keep(k, v)])), sourceUrl: keep('sourceUrl', d.sourceUrl), obligationIds: [...new Set([...(old.obligationIds || []), ...r.fields.obligationIds])] };
+    const differs = Object.entries(r.fields).filter(([k, v]) => k !== 'obligationIds' && v && data[k] !== v);
+    const keys = T.fields.filter(f => f.key !== 'implementationEvidence').map(f => f.key), quote = q => `<blockquote>${esc(q)}</blockquote>`;
+    const notes = [...r.warnings, ...r.uncertainties.map(x => `AI ระบุว่าไม่แน่ใจ: ${x}`)];
+    const obs = r.obligations.map((o, i) => `<label class="cand"><input type="checkbox" name="ob" value="${i}" ${d.canAccept ? '' : 'disabled'}><span><b>${esc(o.title)}</b> <span class="small muted">${esc([o.clause, M.types.obligation.fields.find(f => f.key === 'kind').options.find(x => x.v === o.kind).th].filter(Boolean).join(' · '))}</span><br>${esc(o.requirement)}${quote(o.quote)}</span></label>`).join('');
+    const form = d.canAccept ? await formHtml('regchange', data, keys) : `<dl class="wide">${T.fields.filter(f => r.fields[f.key] != null && f.type !== 'refs').map(f => `<dt>${esc(f.label)}</dt><dd>${show(f, r.fields[f.key])}</dd>`).join('')}</dl>`;
+    el.innerHTML = head(`ร่างจาก AI ${esc(d.id)}${d.target ? ` สำหรับ ${esc(d.target.id)}` : ''}`, `${d.recordId ? tag('ใช้แล้ว', 'good') : tag(...AI_ST.DONE)} สั่งโดย ${esc(d.by)} · ${ts(d.finishedAt)} · โมเดล ${esc(d.model)}`, d.recordId ? `<a class="btn" href="#/r/${enc(d.recordId)}">เปิด ${esc(d.recordId)}</a>` : '') +
+      `<div class="note"><b>ร่างนี้เขียนโดย AI และอาจผิดหรือตกหล่น</b> ข้อความอ้างอิงทุกข้อมีอยู่จริงในตัวบทที่วาง แต่การสรุปและตีความต้องให้คนตรวจ${notes.length ? `<ul>${notes.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</div>
+      <div class="split even"><form class="panel"><div class="err" role="alert"></div><div class="form">${form}</div>
+        <h2 class="gap">Obligation ที่ AI พบ (${r.obligations.length})</h2>${obs ? `${d.canAccept ? '<p class="small muted">เลือกข้อที่ต้องการสร้าง แต่ละข้อจะเป็นร่างสถานะ “ต้องตรวจสอบ” และส่งอนุมัติไม่ได้จนกว่าจะเทียบกับฉบับทางการ</p>' : ''}${obs}` : '<p class="empty">ไม่พบข้อกำหนดที่ยืนยันกับต้นฉบับได้</p>'}
+        ${d.canAccept ? `<div class="actions"><button class="primary">${d.target ? `บันทึกลง ${esc(d.target.id)}` : 'สร้าง RCM จากร่างนี้'}</button><a class="btn" href="${d.target ? `#/r/${enc(d.target.id)}` : '#/list/regchange'}">ยังไม่ใช้</a></div>` : ''}</form>
+      <div>${d.canAccept && differs.length ? `<section class="panel"><h2>AI เสนอต่างจากที่บันทึกไว้</h2>${differs.map(([k, v]) => `<div class="ev"><b>${esc(label(k))}</b><div class="pre">${show(T.fields.find(f => f.key === k), v)}</div><button type="button" class="link" data-use="${k}">ใช้ค่านี้แทน</button></div>`).join('')}</section>` : ''}
+        <section class="panel"><h2>ข้อความอ้างอิงจากตัวบท</h2>${r.evidence.map(e => `<div class="ev"><b>${esc(label(e.key))}</b>${e.items.map(x => `${x.text ? `<div>${esc(x.text)}</div>` : ''}${quote(x.quote)}`).join('')}</div>`).join('')}</section>${source}</div></div>`;
+    return () => {
+      const f = $('form', el);
+      $$('[data-use]', el).forEach(b => { b.onclick = () => { const e = f.elements[b.dataset.use]; e.value = r.fields[b.dataset.use]; e.focus(); b.disabled = true; b.textContent = 'ใส่ในแบบฟอร์มแล้ว'; }; });
+      f.onsubmit = async e => {
+        e.preventDefault(); const b = $('.primary', f); b.disabled = true;
+        try {
+          const out = await api('POST', `/ai/drafts/${enc(id)}/accept`, { data: readForm(f, 'regchange', keys), obligations: new FormData(f).getAll('ob').map(Number), version: d.target ? d.target.version : undefined });
+          toast(out.obligations.length ? `บันทึกแล้ว พร้อมร่าง Obligation ${out.obligations.length} ข้อ` : 'บันทึกแล้ว'); location.hash = `#/r/${out.id}`;
+        } catch (x) { $('.err', f).innerHTML = errHtml(x); $('.err', f).scrollIntoView({ block: 'center' }); b.disabled = false; }
       };
     };
   }

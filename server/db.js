@@ -22,6 +22,11 @@ CREATE TABLE IF NOT EXISTS universe (
   code TEXT PRIMARY KEY, applicable INTEGER NOT NULL, rationale TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS acp (
   year INTEGER PRIMARY KEY, status TEXT NOT NULL, data TEXT NOT NULL, makers TEXT NOT NULL, version INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS ai_drafts (
+  id TEXT PRIMARY KEY, username TEXT NOT NULL, status TEXT NOT NULL, target_id TEXT REFERENCES records(id),
+  source TEXT NOT NULL, source_url TEXT, model TEXT NOT NULL, result TEXT, error TEXT,
+  record_id TEXT REFERENCES records(id), unchanged TEXT, created_at TEXT NOT NULL, finished_at TEXT);
+CREATE INDEX IF NOT EXISTS ai_drafts_record ON ai_drafts(record_id);
 CREATE TABLE IF NOT EXISTS audit_log (
   seq INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL, username TEXT NOT NULL, action TEXT NOT NULL,
   entity TEXT NOT NULL, detail TEXT NOT NULL, prev_hash TEXT NOT NULL, hash TEXT NOT NULL);

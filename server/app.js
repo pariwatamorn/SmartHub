@@ -24,8 +24,8 @@ function readJson(req) {
   });
 }
 
-function createApp(store, { secureCookie = false, clock } = {}) {
-  const auth = createAuth(store), svc = createService(store, clock);
+function createApp(store, { secureCookie = false, clock, ai } = {}) {
+  const auth = createAuth(store), svc = createService(store, clock, ai);
   const cookie = (v, age) => `sid=${v}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${age}${secureCookie ? '; Secure' : ''}`;
   // [method, pattern, handler({user, p: params, q: query, body})]
   const routes = [
@@ -37,6 +37,10 @@ function createApp(store, { secureCookie = false, clock } = {}) {
     ['PUT', '/api/records/:id', c => svc.update(c.user, c.p.id, c.body)],
     ['POST', '/api/records/:id/transition', c => svc.transition(c.user, c.p.id, c.body)],
     ['POST', '/api/records/:id/measurements', c => svc.measure(c.user, c.p.id, c.body)],
+    ['GET', '/api/ai/drafts', c => svc.aiDrafts(c.user)],
+    ['POST', '/api/ai/drafts', c => svc.aiStart(c.user, c.body)],
+    ['GET', '/api/ai/drafts/:id', c => svc.aiDraft(c.user, c.p.id)],
+    ['POST', '/api/ai/drafts/:id/accept', c => svc.aiAccept(c.user, c.p.id, c.body)],
     ['GET', '/api/universe', c => svc.universe(c.user)],
     ['PUT', '/api/universe/:code', c => svc.setUniverse(c.user, c.p.code, c.body)],
     ['GET', '/api/acp', c => svc.getAcp(c.user, c.q.get('year'))],
